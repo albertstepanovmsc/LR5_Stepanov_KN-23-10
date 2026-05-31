@@ -2,67 +2,154 @@
 <html>
 
 <head>
+  <!-- 
+    Установка кодировки символов UTF-8 для правильного отображения всех символов
+    (особенно важно для кириллицы, эмодзи и специальных символов)
+  -->
   <meta charset="UTF-8">
 
+  <!-- 
+    Настройка viewport для адаптивности на мобильных устройствах:
+    - width=device-width: ширина равна ширине экрана устройства
+    - initial-scale=1.0: начальный масштаб 100% (без зума)
+    Это обеспечивает корректное отображение на смартфонах и планшетах
+  -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <!-- Заголовок страницы (отображается во вкладке браузера) -->
   <title>Roboflow + Replit Example</title>
 
-  <!-- Load roboflow.js, the script that will handle loading and running our computer vision model in the browser -->
+  <!-- 
+    Подключение inferencejs - библиотеки от Roboflow для запуска моделей компьютерного зрения
+    прямо в браузере. Эта CDN-ссылка загружает скрипт из сети jsdelivr.net
+  -->
   <script src="https://cdn.jsdelivr.net/npm/inferencejs"></script>
-  
+
+  <!-- 
+    Подключение CSS стилей из локального файла /static/styles.css
+    Относительный путь от корня веб-сервера
+  -->
   <link rel="stylesheet" href="/static/styles.css" />
 
+  <!-- 
+    Блок JavaScript с конфигурацией модели (выполняется до загрузки страницы)
+  -->
   <script>
-    // Replace the key below with your Roboflow publishable key
+    // 🔑 API ключ Roboflow publishable key (публичный ключ для доступа к модели)
+    // ВНИМАНИЕ: В реальном приложении храните ключи в переменных окружения,
+    // а не жестко закодированными в HTML!
     var publishable_key = "rf_l8GLzZgLQL6gZLAin1iU";
 
-    // Change these values to set your model name, version, and the
-    // confidence threshold that must be met for the model to return
-    // a prediction.
+    // ========== НАСТРОЙКИ МОДЕЛИ ==========
 
-    // We recommend setting a low CONFIDENCE_THRESHOLD value while testing
-    // and filtering out predictions by confidence level using the
-    //"Prediction Confidence %" filter
-
+    // Минимальный порог уверенности (0.1 = 10%)
+    // Низкое значение рекомендуется при тестировании, чтобы видеть все предсказания
+    // Фильтрация по уверенности потом выполняется через интерфейс
     const CONFIDENCE_THRESHOLD = 0.1;
+
+    // Имя модели из Roboflow Universe
     const MODEL_NAME = "microsoft-coco";
+
+    // Версия модели (9 = девятая версия Microsoft COCO модели)
     const MODEL_VERSION = 9;
+    // COCO (Common Objects in Context) - модель, обученная на 80 классах объектов:
+    // человек, машина, кошка, собака, стул, стол и т.д.
   </script>
 </head>
 
 <body>
+  <!-- 
+    Основной контент страницы:
+    - Используется тег <main> для семантической разметки (главное содержимое)
+    - Все элементы центрируются через CSS
+  -->
   <main>
+    <!-- Заголовок первого уровня с эмодзи ракеты для привлечения внимания -->
     <h1>Roboflow + Replit Web Example 🚀</h1>
+
+    <!-- 
+      Описательный параграф: объясняет возможности Roboflow
+      Запуск моделей в браузере, на устройствах (Jetson, OAK) и через API
+    -->
     <p>Roboflow enables you to build and run custom computer vision models in your browser, on your device (i.e. NVIDIA
       Jetson, Luxonis OAK, via Docker), and via API.
     </p>
+
+    <!-- 
+      Параграф с описанием конкретной модели:
+      - Ссылка на модель Microsoft COCO в Roboflow Universe
+      - Объяснение, что модель идентифицирует 80 типов объектов
+    -->
     <p>The below example runs <a href="https://universe.roboflow.com/jacob-solawetz/microsoft-coco">Microsoft's
         COCO</a> model to identify common objects, which is one of 50,000 open source models ready to use on <a
         href="https://universe.roboflow.com">Roboflow Universe</a></p>
 
+    <!-- 
+      Информация о возможностях модели (80 различных объектов)
+      Ссылка на страницу модели с полным списком классов
+    -->
     <p>Using the demo below, you can identify <a href="https://universe.roboflow.com/jacob-solawetz/microsoft-coco">80
         different objects</a> using your webcam, from people to chairs to cups.</p>
 
+    <!-- 
+      Индикатор загрузки:
+      - Изначально виден (текст "Loading...")
+      - JavaScript скрывает его после инициализации модели
+    -->
     <p id="loading">Loading...</p>
 
-    <!-- The canvas below is required -->
+    <!-- 
+      ВИДЖЕТ ДЛЯ ОТОБРАЖЕНИЯ ВИДЕО И ПРЕДСКАЗАНИЙ
+      =============================================
+      - class="infer-widget" для CSS стилизации
+      - canvas - это "холст", на котором JavaScript рисует bounding boxes
+      - width/height: 640x480 пикселей (фиксированный размер)
+    -->
     <section class="infer-widget">
       <canvas width="640" height="480" id="video_canvas"></canvas>
     </section>
 
+    <!-- 
+      НАСТРОЙКИ ФИЛЬТРАЦИИ ПРЕДСКАЗАНИЙ
+      ==================================
+      - Ползунок (range input) позволяет пользователю регулировать порог уверенности
+      - Значения от 1 до 100, начальное значение 60%
+      - JavaScript будет использовать это значение для фильтрации предсказаний
+    -->
     <section id="settings">
       <label for="confidence">Prediction Confidence %</label><br>
       <input type="range" min="1" max="100" value="60" class="slider" id="confidence">
     </section>
 
+    <!-- 
+      ССЫЛКИ-КНОПКИ ДЛЯ НАВИГАЦИИ
+      =============================
+      Используется flexbox контейнер для горизонтального расположения двух ссылок
+    -->
     <section class="links">
+      <!-- 
+        Кнопка "Build a Custom Model":
+        - styled-button: основной стиль кнопки (фиолетовый фон)
+        - Ведет на блог Roboflow с инструкциями по созданию модели
+      -->
       <a href="https://blog.roboflow.com/getting-started-with-roboflow/" class="styled-button">Build a Custom Model</a>
+
+      <!-- 
+        Кнопка "Explore 50k+ Models and Datasets":
+        - styled-button и styled-button-turqouise (бирюзовый вариант)
+        - Ведет на Roboflow Universe (хаб моделей и датасетов)
+      -->
       <a href="https://universe.roboflow.com" class="styled-button styled-button-turqouise">Explore 50k+
         Models and Datasets</a>
     </section>
 
-    <!-- Load our application logic -->
+    <!-- 
+      ПОДКЛЮЧЕНИЕ ОСНОВНОЙ ЛОГИКИ ПРИЛОЖЕНИЯ
+      =======================================
+      - Загружается после всего HTML, чтобы DOM элементы были доступны
+      - script.js содержит функции: webcamInference(), detectFrame(), drawBoundingBoxes()
+      - Логика запрашивает доступ к камере, загружает модель и запускает распознавание
+    -->
     <script src="/static/script.js"></script>
   </main>
 </body>
